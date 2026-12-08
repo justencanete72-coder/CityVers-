@@ -9,7 +9,8 @@
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" type="image/svg+xml" href="/public/icons/icon.svg" />
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
-<script src="https://unpkg.com/colyseus.js@^0.15.0/dist/colyseus.js"></script>
+<!-- FIX: Eksaktong version ng Colyseus client na compatible sa server (0.15.17) -->
+<script src="https://unpkg.com/colyseus.js@0.15.17/dist/colyseus.js"></script>
 <style>
   :root {
     --bg: #0b0f1a; --accent: #4cc9f0; --accent-2: #f72585;
@@ -355,6 +356,11 @@ shadowGen.useBlurExponentialShadowMap = !isMobile; shadowGen.darkness = 0.35;
     $('lobby-status').textContent = "Connecting...";
 
     try {
+      // FIX: Tiyakin na ang Colyseus global ay available at gumamit ng tamang constructor
+      if (typeof Colyseus === 'undefined' || typeof Colyseus.Client === 'undefined') {
+        throw new Error("Colyseus SDK not loaded. Check your internet connection or the script tag.");
+      }
+      
       client = new Colyseus.Client(MULTIPLAYER_URL);
       let newRoom;
       if (method === 'create') {
