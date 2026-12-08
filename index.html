@@ -8,13 +8,12 @@
 <title>CITYVERSE</title>
 <link rel="manifest" href="/manifest.json" />
 <link rel="icon" type="image/svg+xml" href="/public/icons/icon.svg" />
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://unpkg.com/colyseus.js@^0.15.0/dist/colyseus.js"></script>
 <style>
   :root {
-    --bg: #0b0f1a;
-    --accent: #4cc9f0;
-    --accent-2: #f72585;
-    --text: #e8eefc;
-    --muted: #8a93a8;
+    --bg: #0b0f1a; --accent: #4cc9f0; --accent-2: #f72585;
+    --text: #e8eefc; --muted: #8a93a8;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -25,121 +24,67 @@
   }
   #gameCanvas { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 
-  /* Loading */
+  /* UI Elements */
   #loading {
-    position: fixed; inset: 0; background: var(--bg);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    z-index: 100; transition: opacity 0.6s;
+    position: fixed; inset: 0; background: var(--bg); z-index: 100;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; transition: opacity 0.5s;
   }
   #loading.hidden { opacity: 0; pointer-events: none; }
-  #loading .logo {
-    font-size: clamp(36px, 10vw, 56px); font-weight: 900; letter-spacing: 4px;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-  }
-  #loading .bar { width: 220px; height: 4px; background: #1a2338; border-radius: 2px; margin-top: 18px; overflow: hidden; }
-  #loading .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.3s; }
-  #loading .status { margin-top: 12px; color: var(--muted); font-size: 13px; }
+  #loading .logo { font-size: clamp(36px, 10vw, 56px); font-weight: 900; letter-spacing: 4px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .bar { width: 220px; height: 4px; background: #1a2338; border-radius: 2px; margin-top: 18px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.3s; }
 
-  /* Title screen */
-  #titleScreen {
-    position: fixed; inset: 0; z-index: 90;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 50%, rgba(11,15,26,0.65), rgba(11,15,26,0.95));
-    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  /* Lobby & Menu */
+  #menu-screen {
+    position: fixed; inset: 0; z-index: 90; background: rgba(11,15,26,0.85);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(5px);
   }
-  #titleScreen.hidden { display: none; }
-  #titleScreen h1 {
-    font-size: clamp(44px, 12vw, 96px); letter-spacing: 6px; font-weight: 900;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
-  }
-  #titleScreen .sub { color: var(--muted); margin-top: 6px; letter-spacing: 3px; text-transform: uppercase; font-size: 12px; }
-  #enterBtn {
-    margin-top: 32px; padding: 16px 52px; font-size: 17px; font-weight: 700; letter-spacing: 3px;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2)); border: none; color: #0b0f1a;
-    border-radius: 999px; cursor: pointer; transition: transform 0.15s;
-  }
-  #enterBtn:active { transform: scale(0.96); }
-  #titleScreen .note { margin-top: 26px; color: var(--muted); font-size: 12px; text-align: center; max-width: 420px; padding: 0 20px; line-height: 1.5; }
+  #menu-screen.hidden { display: none; }
+  h1 { font-size: clamp(32px, 8vw, 64px); letter-spacing: 4px; font-weight: 900; background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .input-group { margin: 10px 0; display: flex; flex-direction: column; gap: 5px; width: 280px; }
+  .input-group label { font-size: 12px; color: var(--muted); }
+  input { padding: 12px; background: #1a2338; border: 1px solid var(--muted); color: white; border-radius: 6px; font-size: 16px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  button { padding: 12px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: var(--bg); border: none; border-radius: 6px; font-weight: bold; font-size: 16px; cursor: pointer; transition: transform 0.1s; }
+  button:active { transform: scale(0.95); }
+  .btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent); }
 
-  /* HUD */
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-size: 12px; }
-  #hudTopLeft {
-    position: absolute; top: 12px; left: 12px;
-    background: rgba(11,15,26,0.78); padding: 8px 12px; border-radius: 8px;
-    font-family: ui-monospace, Menlo, monospace;
-    border: 1px solid rgba(76,201,240,0.2); line-height: 1.5;
-  }
-  #hudTopLeft .label { color: var(--muted); }
-  #hudTopLeft .val { color: var(--accent); }
-  #hudTopRight { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; }
-  .hud-btn {
-    pointer-events: auto; background: rgba(11,15,26,0.78); color: var(--text);
-    border: 1px solid rgba(76,201,240,0.3); padding: 8px 12px; border-radius: 8px;
-    font-size: 12px; cursor: pointer;
-  }
-  #settingsPanel {
-    position: absolute; top: 60px; right: 12px;
-    background: rgba(11,15,26,0.94); padding: 14px; border-radius: 10px;
-    border: 1px solid rgba(76,201,240,0.3);
-    display: none; flex-direction: column; gap: 10px;
-    pointer-events: auto; min-width: 190px;
-  }
-  #settingsPanel.open { display: flex; }
-  #settingsPanel label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
-  #settingsPanel select {
-    background: #1a2338; color: var(--text);
-    border: 1px solid rgba(76,201,240,0.3); padding: 6px; border-radius: 6px;
-    font-family: inherit;
-  }
+  /* In-Game HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 20; }
+  #hud.active { display: block; }
+  #top-left { position: absolute; top: 10px; left: 10px; background: rgba(11,15,26,0.8); padding: 8px; border-radius: 8px; font-family: monospace; font-size: 12px; border: 1px solid rgba(76,201,240,0.3); pointer-events: auto; }
+  #top-right { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; pointer-events: auto; }
+  .hud-btn { padding: 8px 12px; background: rgba(11,15,26,0.8); color: white; border: 1px solid var(--accent); border-radius: 6px; cursor: pointer; font-size: 12px; }
+  
+  /* Multiplayer Chat */
+  #chat-container { position: absolute; bottom: 20px; left: 20px; width: 300px; display: flex; flex-direction: column; pointer-events: auto; }
+  #chat-messages { height: 150px; overflow-y: auto; background: rgba(0,0,0,0.6); padding: 10px; border-radius: 8px 8px 0 0; font-size: 12px; border: 1px solid rgba(76,201,240,0.3); border-bottom: none; }
+  #chat-input-row { display: flex; }
+  #chat-input { flex: 1; padding: 8px; border: none; background: rgba(0,0,0,0.8); color: white; border-radius: 0 0 0 8px; }
+  #chat-send { padding: 8px 15px; background: var(--accent); border: none; font-weight: bold; cursor: pointer; border-radius: 0 0 8px 0; color: var(--bg); }
+  .msg-sys { color: var(--accent-2); font-style: italic; }
+  .msg-name { color: var(--accent); font-weight: bold; }
 
-  /* Mobile controls */
+  /* Player List */
+  #player-list { position: absolute; top: 60px; right: 10px; background: rgba(0,0,0,0.8); border: 1px solid var(--accent); padding: 10px; border-radius: 8px; display: none; pointer-events: auto; width: 200px; }
+  #player-list.active { display: block; }
+  .p-row { font-size: 12px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.1); color: white; }
+  .p-host { color: var(--accent-2); font-weight: bold; font-size: 10px; }
+
+  /* Mobile Controls */
   #mobileControls { display: none; }
   body.mobile #mobileControls { display: block; }
-  #joystick {
-    position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: 24px;
-    width: 132px; height: 132px; border-radius: 50%;
-    background: rgba(76,201,240,0.08);
-    border: 2px solid rgba(76,201,240,0.3);
-    pointer-events: auto; z-index: 30; touch-action: none;
-  }
-  #joystickKnob {
-    position: absolute; left: 50%; top: 50%; width: 60px; height: 60px;
-    margin-left: -30px; margin-top: -30px; border-radius: 50%;
-    background: rgba(76,201,240,0.5);
-    border: 2px solid rgba(76,201,240,0.9);
-    pointer-events: none; will-change: transform;
-  }
-  #actionButtons {
-    position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); right: 24px;
-    display: flex; flex-direction: column; gap: 12px; z-index: 30; pointer-events: none;
-  }
-  .action-btn {
-    pointer-events: auto; width: 70px; height: 70px; border-radius: 50%;
-    background: rgba(76,201,240,0.15);
-    border: 2px solid rgba(76,201,240,0.5);
-    color: var(--text); font-weight: 700; font-size: 11px; letter-spacing: 1px;
-    display: flex; align-items: center; justify-content: center;
-    touch-action: none; user-select: none;
-  }
+  #joystick { position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); left: 24px; width: 120px; height: 120px; border-radius: 50%; background: rgba(76,201,240,0.1); border: 2px solid rgba(76,201,240,0.3); pointer-events: auto; z-index: 30; touch-action: none; }
+  #joystickKnob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(76,201,240,0.5); border: 2px solid var(--accent); pointer-events: none; }
+  #actionButtons { position: fixed; bottom: max(24px, env(safe-area-inset-bottom)); right: 24px; display: flex; flex-direction: column; gap: 12px; z-index: 30; pointer-events: none; }
+  .action-btn { pointer-events: auto; width: 65px; height: 65px; border-radius: 50%; background: rgba(76,201,240,0.15); border: 2px solid rgba(76,201,240,0.5); color: var(--text); font-weight: 700; font-size: 11px; display: flex; align-items: center; justify-content: center; touch-action: none; }
   .action-btn.active { background: rgba(76,201,240,0.4); }
-  #runBtn { background: rgba(247,37,133,0.15); border-color: rgba(247,37,133,0.5); }
-  #runBtn.active { background: rgba(247,37,133,0.4); }
 
-  /* Desktop help */
-  #controlsHelp {
-    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-    background: rgba(11,15,26,0.72); padding: 6px 14px; border-radius: 6px;
-    font-size: 11px; color: var(--muted); letter-spacing: 1px;
-    z-index: 20; pointer-events: none;
-  }
-  body.mobile #controlsHelp { display: none; }
-
-  @media (max-width: 480px) {
-    #hudTopLeft { font-size: 10px; padding: 6px 10px; }
-    .action-btn { width: 62px; height: 62px; font-size: 10px; }
-    #joystick { width: 118px; height: 118px; }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #chat-container { width: 220px; bottom: 10px; }
+    #chat-messages { height: 100px; }
+    #joystick { width: 90px; height: 90px; }
+    .action-btn { width: 55px; height: 55px; }
   }
 </style>
 </head>
@@ -149,823 +94,369 @@
   <div id="loading">
     <div class="logo">CITYVERSE</div>
     <div class="bar"><div class="bar-fill" id="loadFill"></div></div>
-    <div class="status" id="loadStatus">Initializing engine…</div>
+    <div class="status" id="loadStatus" style="margin-top:12px; color:var(--muted); font-size:13px;">Initializing engine…</div>
   </div>
 
-  <div id="titleScreen" class="hidden">
+  <!-- MULTIPLAYER LOBBY -->
+  <div id="menu-screen" class="hidden">
     <h1>CITYVERSE</h1>
-    <div class="sub">Open World · City Life · Multiplayer</div>
-    <button id="enterBtn">ENTER CITYVERSE</button>
-    <div class="note">
-      Phase 1 — Foundation build.<br>
-      Accounts, multiplayer, vehicles and jobs arrive in later phases.
+    <p style="color:var(--muted); margin-bottom:20px;">Multiplayer Open World</p>
+    
+    <div id="login-step">
+      <div class="input-group">
+        <label>Temporary Username</label>
+        <input id="username-input" type="text" placeholder="Enter username..." maxlength="15" />
+      </div>
+      <button id="btn-enter-lobby" style="width:280px;">ENTER LOBBY</button>
+    </div>
+
+    <div id="lobby-step" class="hidden">
+      <div style="display:flex; flex-direction:column; gap:10px; width:280px;">
+        <button id="btn-join-public">JOIN PUBLIC ROOM</button>
+        <button id="btn-create-room" class="btn-outline">CREATE PRIVATE ROOM</button>
+        
+        <div style="display:flex; gap:5px; margin-top:10px;">
+          <input id="room-code-input" type="text" placeholder="Room Code" style="flex:1; text-transform:uppercase;" />
+          <button id="btn-join-code" class="btn-outline" style="padding:0 15px;">JOIN</button>
+        </div>
+      </div>
+      <div id="lobby-status" style="margin-top:15px; font-size:12px; color:var(--accent-2); text-align:center;"></div>
     </div>
   </div>
 
+  <!-- IN-GAME HUD -->
   <div id="hud">
-    <div id="hudTopLeft">
-      <div><span class="label">FPS:</span> <span class="val" id="fpsVal">—</span></div>
-      <div><span class="label">POS:</span> <span class="val" id="posVal">—</span></div>
-      <div><span class="label">ZONE:</span> <span class="val" id="zoneVal">—</span></div>
+    <div id="top-left">
+      <div>FPS: <span id="fps" style="color:var(--accent)">0</span></div>
+      <div>POS: <span id="pos" style="color:var(--accent)">0, 0</span></div>
+      <div>ID: <span id="my-id" style="color:var(--muted)">-</span></div>
     </div>
-    <div id="hudTopRight">
-      <button class="hud-btn" id="settingsBtn">⚙ Settings</button>
+
+    <div id="top-right">
+      <button class="hud-btn" id="btn-players">👥 Players (<span id="player-count">1</span>)</button>
+      <button class="hud-btn" id="btn-leave" style="border-color:var(--accent-2); color:var(--accent-2)">LEAVE</button>
     </div>
-    <div id="settingsPanel">
-      <label for="qualitySelect">Graphics Quality</label>
-      <select id="qualitySelect">
-        <option value="low">Low</option>
-        <option value="medium" selected>Medium</option>
-        <option value="high">High</option>
-      </select>
-      <label for="timeSelect">Time of Day</label>
-      <select id="timeSelect">
-        <option value="auto" selected>Auto Cycle</option>
-        <option value="morning">Morning</option>
-        <option value="noon">Noon</option>
-        <option value="sunset">Sunset</option>
-        <option value="night">Night</option>
-      </select>
+
+    <div id="player-list">
+      <h4 style="margin-bottom:10px; color:var(--accent)">ROOM PLAYERS</h4>
+      <div id="player-rows"></div>
+      <div style="margin-top:10px; font-size:10px; color:var(--muted); text-align:center;">20 PLAYER MAXIMUM</div>
+    </div>
+
+    <div id="chat-container">
+      <div id="chat-messages"></div>
+      <div id="chat-input-row">
+        <input id="chat-input" type="text" placeholder="Type message..." maxlength="100" />
+        <button id="chat-send">SEND</button>
+      </div>
     </div>
   </div>
 
+  <!-- MOBILE CONTROLS -->
   <div id="mobileControls">
     <div id="joystick"><div id="joystickKnob"></div></div>
     <div id="actionButtons">
-      <button class="action-btn" id="runBtn">RUN</button>
-      <button class="action-btn" id="jumpBtn">JUMP</button>
+      <button class="action-btn" id="btn-jump">JUMP</button>
     </div>
   </div>
 
-  <div id="controlsHelp">WASD Move · Mouse Drag Camera · Shift Run · Space Jump</div>
+<script>
+"use strict";
 
-  <script src="https://cdn.babylonjs.com/babylon.js"></script>
-  <script>
-  "use strict";
+// CONFIGURATION - PALITAN ITO NG RAILWAY URL MO
+const MULTIPLAYER_URL = 'wss://your-railway-server.up.railway.app'; 
 
-  // ============================================================
-  // CITYVERSE — Phase 1: Foundation
-  // ============================================================
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || ('ontouchstart' in window && window.innerWidth < 900);
+if (isMobile) document.body.classList.add('mobile');
 
-  const isMobile =
-    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-    ('ontouchstart' in window && window.innerWidth < 900);
-  if (isMobile) document.body.classList.add('mobile');
+const $ = (id) => document.getElementById(id);
+const loadFill = $('loadFill'), loadStatus = $('loadStatus');
+const setProgress = (pct, msg) => { loadFill.style.width = pct + '%'; if (msg) loadStatus.textContent = msg; };
+const yieldFrame = () => new Promise((r) => setTimeout(r, 16));
 
-  const $ = (id) => document.getElementById(id);
-  const loadFill = $('loadFill');
-  const loadStatus = $('loadStatus');
-  const setProgress = (pct, msg) => {
-    loadFill.style.width = pct + '%';
-    if (msg) loadStatus.textContent = msg;
+// BABYLON SETUP
+const canvas = $('gameCanvas');
+const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, antialias: !isMobile, powerPreference: 'high-performance' });
+engine.setHardwareScalingLevel(isMobile ? 1.4 : 1);
+
+const scene = new BABYLON.Scene(engine);
+scene.clearColor = new BABYLON.Color4(0.55, 0.72, 0.92, 1);
+scene.collisionsEnabled = true;
+scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
+scene.fogDensity = 0.0035;
+scene.fogColor = new BABYLON.Color3(0.6, 0.72, 0.88);
+
+const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0, 1, 0), scene);
+hemi.intensity = 0.6; hemi.diffuse = new BABYLON.Color3(0.9, 0.95, 1); hemi.groundColor = new BABYLON.Color3(0.3, 0.3, 0.35);
+const sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.5, -1, -0.3), scene);
+sun.intensity = 0.9; sun.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
+const shadowGen = new BABYLON.ShadowGenerator(1024, sun);
+shadowGen.useBlurExponentialShadowMap = !isMobile; shadowGen.darkness = 0.35;
+
+// BOOT PIPELINE
+(async function boot() {
+  await yieldFrame();
+
+  const N = 10, BLOCK = 40, ROAD = 12;
+  const WORLD_SPAN = N * BLOCK + (N + 1) * ROAD;
+  const ORIGIN = -WORLD_SPAN / 2;
+  const buildings = [];
+
+  const groundMat = new BABYLON.StandardMaterial('gmat', scene); groundMat.diffuseColor = new BABYLON.Color3(0.32, 0.42, 0.30);
+  const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 1400, height: 1400 }, scene); ground.material = groundMat; ground.receiveShadows = true;
+
+  const roadMat = new BABYLON.StandardMaterial('rmat', scene); roadMat.diffuseColor = new BABYLON.Color3(0.13, 0.13, 0.15);
+  const sidewalkMat = new BABYLON.StandardMaterial('smat', scene); sidewalkMat.diffuseColor = new BABYLON.Color3(0.55, 0.55, 0.58);
+  const roofMat = new BABYLON.StandardMaterial('rfmat', scene); roofMat.diffuseColor = new BABYLON.Color3(0.25, 0.25, 0.28);
+
+  const bMats = [];
+  [[0.72,0.72,0.80],[0.82,0.78,0.70],[0.60,0.70,0.80],[0.85,0.85,0.88],[0.55,0.60,0.68],[0.75,0.68,0.60]].forEach((rgb,i)=>{
+    const m = new BABYLON.StandardMaterial('bmat'+i,scene); m.diffuseColor = new BABYLON.Color3(rgb[0],rgb[1],rgb[2]); bMats.push(m);
+  });
+
+  setProgress(15, 'Laying roads…'); await yieldFrame();
+  const roadSrc = BABYLON.MeshBuilder.CreateBox('rsrc',{width:1,height:0.1,depth:1},scene); roadSrc.material=roadMat; roadSrc.position.y=-500; roadSrc.isVisible=false;
+  for (let i=0; i<=N; i++) {
+    const z = ORIGIN + i*(BLOCK+ROAD) + ROAD/2; const inst = roadSrc.createInstance('rh'+i); inst.position.set(0,0.02,z); inst.scaling.set(WORLD_SPAN,1,ROAD);
+    const x = ORIGIN + i*(BLOCK+ROAD) + ROAD/2; const inst2 = roadSrc.createInstance('rv'+i); inst2.position.set(x,0.02,0); inst2.scaling.set(ROAD,1,WORLD_SPAN);
+  }
+
+  const swSrc = BABYLON.MeshBuilder.CreateBox('swsrc',{width:1,height:0.3,depth:1},scene); swSrc.material=sidewalkMat; swSrc.position.y=-500; swSrc.isVisible=false;
+  
+  const trunkSrc = BABYLON.MeshBuilder.CreateCylinder('tsrc',{height:2,diameterTop:0.35,diameterBottom:0.5},scene); trunkSrc.position.y=-500; trunkSrc.isVisible=false;
+  const leavesMat = new BABYLON.StandardMaterial('lmat',scene); leavesMat.diffuseColor = new BABYLON.Color3(0.20,0.55,0.25);
+  const leavesSrc = BABYLON.MeshBuilder.CreateSphere('lsrc',{diameter:3.2,segments:6},scene); leavesSrc.material=leavesMat; leavesSrc.position.y=-500; leavesSrc.isVisible=false;
+  const addTree = (x,z,s=1) => { const t=trunkSrc.createInstance('t'); t.position.set(x,1*s,z); t.scaling.set(s,s,s); const l=leavesSrc.createInstance('l'); l.position.set(x,3.2*s,z); l.scaling.set(s,s,s); };
+
+  const bldgFactory = (x,z,w,d,h,mi) => {
+    const b = BABYLON.MeshBuilder.CreateBox('bldg',{width:w,height:h,depth:d},scene); b.position.set(x,h/2,z); b.material=bMats[mi%bMats.length]; b.checkCollisions=true; b.receiveShadows=true; b.freezeWorldMatrix(); shadowGen.addShadowCaster(b,false); buildings.push(b);
+    const r = BABYLON.MeshBuilder.CreateBox('roof',{width:w+0.4,height:0.6,depth:d+0.4},scene); r.position.set(x,h+0.3,z); r.material=roofMat; r.receiveShadows=true; r.freezeWorldMatrix();
   };
-  const yieldFrame = () => new Promise((r) => setTimeout(r, 16));
 
-  // -------------------- Engine --------------------
-  const canvas = $('gameCanvas');
-  const engine = new BABYLON.Engine(canvas, true, {
-    preserveDrawingBuffer: false,
-    stencil: false,
-    antialias: !isMobile,
-    powerPreference: 'high-performance',
-    failIfMajorPerformanceCaveat: false
-  });
-  engine.setHardwareScalingLevel(isMobile ? 1.4 : 1);
+  const getBlockType = (gx,gz) => {
+    const c=(N-1)/2, d=Math.max(Math.abs(gx-c),Math.abs(gz-c));
+    if (gx===N-1&&gz===N-1) return 'beach';
+    if ((gx===2&&gz===2)||(gx===N-3&&gz===2)||(gx===2&&gz===N-3)) return 'park';
+    if (d<=1) return 'downtown'; if (d<=3) return 'commercial';
+    if (gx===0||gz===0||gx===N-1||gz===N-1) return 'industrial'; return 'residential';
+  };
 
-  const scene = new BABYLON.Scene(engine);
-  scene.clearColor = new BABYLON.Color4(0.55, 0.72, 0.92, 1);
-  scene.ambientColor = new BABYLON.Color3(0.3, 0.35, 0.45);
-  scene.collisionsEnabled = true;
-  scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.0035;
-  scene.fogColor = new BABYLON.Color3(0.6, 0.72, 0.88);
+  setProgress(35, 'Building districts…'); await yieldFrame();
 
-  const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.6;
-  hemi.diffuse = new BABYLON.Color3(0.9, 0.95, 1);
-  hemi.groundColor = new BABYLON.Color3(0.3, 0.3, 0.35);
-  hemi.specular = new BABYLON.Color3(0, 0, 0);
+  for (let gx=0; gx<N; gx++) {
+    for (let gz=0; gz<N; gz++) {
+      const cx = ORIGIN + gx*(BLOCK+ROAD) + ROAD + BLOCK/2;
+      const cz = ORIGIN + gz*(BLOCK+ROAD) + ROAD + BLOCK/2;
+      const type = getBlockType(gx,gz);
+      
+      const sw = swSrc.createInstance('sw'); sw.position.set(cx,0.15,cz); sw.scaling.set(BLOCK+2,1,BLOCK+2);
 
-  const sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(-0.5, -1, -0.3), scene);
-  sun.intensity = 0.9;
-  sun.diffuse = new BABYLON.Color3(1, 0.95, 0.85);
+      if (type === 'downtown' || type === 'commercial' || type === 'residential' || type === 'industrial') {
+        const count = type==='downtown'? 3 : type==='commercial'? 2 : 3;
+        for (let i=0; i<count; i++) {
+          const w = type==='industrial'? 14 : 9; const d = type==='industrial'? 12 : 9;
+          const h = type==='downtown'? 35+Math.random()*40 : type==='commercial'? 10+Math.random()*12 : 6+Math.random()*8;
+          const px = cx + (Math.random()-0.5)*(BLOCK-w-6); const pz = cz + (Math.random()-0.5)*(BLOCK-d-6);
+          bldgFactory(px,pz,w,d,h,Math.floor(Math.random()*bMats.length));
+          if (type==='residential' && Math.random()>0.5) addTree(px+w,pz+d*0.5,0.7+Math.random()*0.4);
+        }
+      } else if (type === 'park') {
+        for (let i=0; i<8; i++) addTree(cx+(Math.random()-0.5)*(BLOCK-6), cz+(Math.random()-0.5)*(BLOCK-6), 0.8+Math.random()*0.6);
+      } else if (type === 'beach') {
+        const sandMat = new BABYLON.StandardMaterial('sand',scene); sandMat.diffuseColor=new BABYLON.Color3(0.9,0.82,0.6);
+        const sand = BABYLON.MeshBuilder.CreateGround('sand',{width:BLOCK+4,height:BLOCK+4},scene); sand.position.set(cx,0.25,cz); sand.material=sandMat;
+        const waterMat = new BABYLON.StandardMaterial('water',scene); waterMat.diffuseColor=new BABYLON.Color3(0.15,0.4,0.6); waterMat.alpha=0.85;
+        const water = BABYLON.MeshBuilder.CreateGround('water',{width:240,height:240},scene); water.position.set(cx+130,0.1,cz+130); water.material=waterMat;
+      }
+    }
+  }
 
-  const shadowGen = new BABYLON.ShadowGenerator(1024, sun);
-  shadowGen.useBlurExponentialShadowMap = !isMobile;
-  shadowGen.blurKernel = 16;
-  shadowGen.darkness = 0.35;
+  setProgress(70, 'Spawning character…'); await yieldFrame();
 
-  // -------------------- Ground --------------------
-  const groundMat = new BABYLON.StandardMaterial('groundMat', scene);
-  groundMat.diffuseColor = new BABYLON.Color3(0.32, 0.42, 0.30);
-  groundMat.specularColor = BABYLON.Color3.Black();
-  const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 1400, height: 1400, subdivisions: 4 }, scene);
-  ground.material = groundMat;
-  ground.receiveShadows = true;
-  ground.checkCollisions = true;
+  const playerRoot = new BABYLON.TransformNode('playerRoot', scene); playerRoot.position.set(0,0,30);
+  const skinMat = new BABYLON.StandardMaterial('skin',scene); skinMat.diffuseColor=new BABYLON.Color3(0.85,0.68,0.52);
+  const shirtMat = new BABYLON.StandardMaterial('shirt',scene); shirtMat.diffuseColor=new BABYLON.Color3(0.2,0.55,0.85);
+  const pantsMat = new BABYLON.StandardMaterial('pants',scene); pantsMat.diffuseColor=new BABYLON.Color3(0.18,0.2,0.28);
+  
+  const torso = BABYLON.MeshBuilder.CreateBox('torso',{width:0.7,height:0.9,depth:0.4},scene); torso.material=shirtMat; torso.parent=playerRoot; torso.position.y=1.25;
+  const head = BABYLON.MeshBuilder.CreateSphere('head',{diameter:0.45},scene); head.material=skinMat; head.parent=playerRoot; head.position.y=1.95;
+  const lArm = BABYLON.MeshBuilder.CreateBox('la',{width:0.2,height:0.8,depth:0.2},scene); lArm.material=shirtMat; lArm.parent=playerRoot; lArm.position.set(-0.45,1.3,0);
+  const rArm = BABYLON.MeshBuilder.CreateBox('ra',{width:0.2,height:0.8,depth:0.2},scene); rArm.material=shirtMat; rArm.parent=playerRoot; rArm.position.set(0.45,1.3,0);
+  const lLeg = BABYLON.MeshBuilder.CreateBox('ll',{width:0.25,height:0.8,depth:0.25},scene); lLeg.material=pantsMat; lLeg.parent=playerRoot; lLeg.position.set(-0.18,0.4,0);
+  const rLeg = BABYLON.MeshBuilder.CreateBox('rl',{width:0.25,height:0.8,depth:0.25},scene); rLeg.material=pantsMat; rLeg.parent=playerRoot; rLeg.position.set(0.18,0.4,0);
 
-  // Expose for debugging
-  window.CITYVERSE = { engine, scene, canvas };
+  const camera = new BABYLON.ArcRotateCamera('cam',-Math.PI/2,Math.PI/3,10,new BABYLON.Vector3(0,1.5,0),scene);
+  camera.attachControl(canvas,true); camera.lowerRadiusLimit=4; camera.upperRadiusLimit=16; camera.upperBetaLimit=Math.PI/2.2;
+  camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
+
+  setProgress(100, 'Ready'); await yieldFrame();
+  $('loading').classList.add('hidden');
+  $('menu-screen').classList.remove('hidden');
 
   // ============================================================
-  // BOOT PIPELINE (async — shows progress between stages)
+  // MULTIPLAYER & GAME LOOP LOGIC
   // ============================================================
-  (async function boot() {
-    await yieldFrame();
+  let client = null, room = null;
+  let localSessionId = '';
+  const remotePlayers = {};
+  let isGameStarted = false;
+  let lastSyncTime = 0;
 
-    // -------- City constants --------
-    const N = 10;
-    const BLOCK = 40;
-    const ROAD = 12;
-    const WORLD_SPAN = N * BLOCK + (N + 1) * ROAD;
-    const ORIGIN = -WORLD_SPAN / 2;
+  const keys = {};
+  window.addEventListener('keydown', e => keys[e.code] = true);
+  window.addEventListener('keyup', e => keys[e.code] = false);
 
-    const buildings = [];
+  const joystick = {x:0,y:0,active:false};
+  const joyEl = $('joystick'), joyKnob = $('joystickKnob');
+  let joyId = null;
 
-    // -------- Materials --------
-    const roadMat = new BABYLON.StandardMaterial('roadMat', scene);
-    roadMat.diffuseColor = new BABYLON.Color3(0.13, 0.13, 0.15);
-    roadMat.specularColor = BABYLON.Color3.Black();
-
-    const sidewalkMat = new BABYLON.StandardMaterial('sidewalkMat', scene);
-    sidewalkMat.diffuseColor = new BABYLON.Color3(0.55, 0.55, 0.58);
-    sidewalkMat.specularColor = BABYLON.Color3.Black();
-
-    const roofMat = new BABYLON.StandardMaterial('roofMat', scene);
-    roofMat.diffuseColor = new BABYLON.Color3(0.25, 0.25, 0.28);
-
-    const buildingMats = [];
-    [
-      [0.72, 0.72, 0.80], [0.82, 0.78, 0.70], [0.60, 0.70, 0.80],
-      [0.85, 0.85, 0.88], [0.55, 0.60, 0.68], [0.75, 0.68, 0.60]
-    ].forEach((rgb, i) => {
-      const m = new BABYLON.StandardMaterial('bmat' + i, scene);
-      m.diffuseColor = new BABYLON.Color3(rgb[0], rgb[1], rgb[2]);
-      m.specularColor = new BABYLON.Color3(0.05, 0.05, 0.08);
-      buildingMats.push(m);
+  if (isMobile) {
+    joyEl.addEventListener('touchstart', e => { e.preventDefault(); joystick.active=true; joyId=e.changedTouches[0].identifier; });
+    joyEl.addEventListener('touchmove', e => {
+      e.preventDefault(); if(!joystick.active) return;
+      const t = Array.from(e.changedTouches).find(t=>t.identifier===joyId); if(!t) return;
+      const r = joyEl.getBoundingClientRect();
+      let dx = t.clientX-(r.left+r.width/2), dy = t.clientY-(r.top+r.height/2);
+      const d = Math.hypot(dx,dy), m = 40;
+      if (d>m) { dx=(dx/d)*m; dy=(dy/d)*m; }
+      joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+      joystick.x = dx/m; joystick.y = dy/m;
     });
-
-    setProgress(15, 'Laying roads…');
-    await yieldFrame();
-
-    // -------- Roads --------
-    const roadSrc = BABYLON.MeshBuilder.CreateBox('roadSrc', { width: 1, height: 0.1, depth: 1 }, scene);
-    roadSrc.material = roadMat;
-    roadSrc.position.y = -500;
-    roadSrc.isVisible = false;
-
-    for (let i = 0; i <= N; i++) {
-      const z = ORIGIN + i * (BLOCK + ROAD) + ROAD / 2;
-      const inst = roadSrc.createInstance('roadH' + i);
-      inst.position.set(0, 0.02, z);
-      inst.scaling.set(WORLD_SPAN, 1, ROAD);
-
-      const x = ORIGIN + i * (BLOCK + ROAD) + ROAD / 2;
-      const inst2 = roadSrc.createInstance('roadV' + i);
-      inst2.position.set(x, 0.02, 0);
-      inst2.scaling.set(ROAD, 1, WORLD_SPAN);
-    }
-
-    // -------- Sidewalk source --------
-    const sidewalkSrc = BABYLON.MeshBuilder.CreateBox('sidewalkSrc', { width: 1, height: 0.3, depth: 1 }, scene);
-    sidewalkSrc.material = sidewalkMat;
-    sidewalkSrc.position.y = -500;
-    sidewalkSrc.isVisible = false;
-
-    // -------- Tree & lamp sources --------
-    const trunkMat = new BABYLON.StandardMaterial('trunkMat', scene);
-    trunkMat.diffuseColor = new BABYLON.Color3(0.35, 0.25, 0.15);
-    const leavesMat = new BABYLON.StandardMaterial('leavesMat', scene);
-    leavesMat.diffuseColor = new BABYLON.Color3(0.20, 0.55, 0.25);
-    leavesMat.specularColor = BABYLON.Color3.Black();
-
-    const trunkSrc = BABYLON.MeshBuilder.CreateCylinder('trunkSrc', { height: 2, diameterTop: 0.35, diameterBottom: 0.5 }, scene);
-    trunkSrc.material = trunkMat;
-    trunkSrc.position.y = -500;
-    trunkSrc.isVisible = false;
-
-    const leavesSrc = BABYLON.MeshBuilder.CreateSphere('leavesSrc', { diameter: 3.2, segments: 6 }, scene);
-    leavesSrc.material = leavesMat;
-    leavesSrc.position.y = -500;
-    leavesSrc.isVisible = false;
-
-    const addTree = (x, z, s = 1) => {
-      const t = trunkSrc.createInstance('trunk');
-      t.position.set(x, 1 * s, z);
-      t.scaling.set(s, s, s);
-      const l = leavesSrc.createInstance('leaves');
-      l.position.set(x, 3.2 * s, z);
-      l.scaling.set(s, s, s);
-    };
-
-    const lampPoleMat = new BABYLON.StandardMaterial('lampPoleMat', scene);
-    lampPoleMat.diffuseColor = new BABYLON.Color3(0.3, 0.3, 0.32);
-    const bulbMat = new BABYLON.StandardMaterial('bulbMat', scene);
-    bulbMat.emissiveColor = new BABYLON.Color3(1, 0.9, 0.6);
-    bulbMat.diffuseColor = BABYLON.Color3.Black();
-
-    const poleSrc = BABYLON.MeshBuilder.CreateCylinder('poleSrc', { height: 4, diameter: 0.2 }, scene);
-    poleSrc.material = lampPoleMat;
-    poleSrc.position.y = -500;
-    poleSrc.isVisible = false;
-    const bulbSrc = BABYLON.MeshBuilder.CreateSphere('bulbSrc', { diameter: 0.6 }, scene);
-    bulbSrc.material = bulbMat;
-    bulbSrc.position.y = -500;
-    bulbSrc.isVisible = false;
-
-    const addLamp = (x, z) => {
-      const p = poleSrc.createInstance('pole');
-      p.position.set(x, 2, z);
-      const b = bulbSrc.createInstance('bulb');
-      b.position.set(x, 4.1, z);
-    };
-
-    // -------- Parked car sources --------
-    const carBodyMat = new BABYLON.StandardMaterial('carBodyMat', scene);
-    carBodyMat.diffuseColor = new BABYLON.Color3(0.6, 0.2, 0.2);
-    const carGlassMat = new BABYLON.StandardMaterial('carGlassMat', scene);
-    carGlassMat.diffuseColor = new BABYLON.Color3(0.2, 0.3, 0.4);
-    carGlassMat.specularColor = new BABYLON.Color3(0.5, 0.5, 0.6);
-
-    const carBodySrc = BABYLON.MeshBuilder.CreateBox('carBodySrc', { width: 2, height: 1, depth: 4 }, scene);
-    carBodySrc.material = carBodyMat;
-    carBodySrc.position.y = -500;
-    carBodySrc.isVisible = false;
-    const carCabinSrc = BABYLON.MeshBuilder.CreateBox('carCabinSrc', { width: 1.7, height: 0.7, depth: 1.8 }, scene);
-    carCabinSrc.material = carGlassMat;
-    carCabinSrc.position.y = -500;
-    carCabinSrc.isVisible = false;
-
-    const addParkedCar = (x, z, rotY) => {
-      const b = carBodySrc.createInstance('carB');
-      b.position.set(x, 0.6, z);
-      b.rotation.y = rotY;
-      const c = carCabinSrc.createInstance('carC');
-      c.position.set(x + Math.sin(rotY) * -0.2, 1.45, z + Math.cos(rotY) * -0.2);
-      c.rotation.y = rotY;
-    };
-
-    // -------- Building factory --------
-    const addBuilding = (x, z, w, d, h, matIndex) => {
-      const b = BABYLON.MeshBuilder.CreateBox('bldg', { width: w, height: h, depth: d }, scene);
-      b.position.set(x, h / 2, z);
-      b.material = buildingMats[matIndex % buildingMats.length];
-      b.checkCollisions = true;
-      b.receiveShadows = true;
-      b.freezeWorldMatrix();
-      shadowGen.addShadowCaster(b, false);
-      buildings.push(b);
-
-      const roof = BABYLON.MeshBuilder.CreateBox('roof', { width: w + 0.4, height: 0.6, depth: d + 0.4 }, scene);
-      roof.position.set(x, h + 0.3, z);
-      roof.material = roofMat;
-      roof.receiveShadows = true;
-      roof.freezeWorldMatrix();
-    };
-
-    // -------- District classification --------
-    const getBlockType = (gx, gz) => {
-      const c = (N - 1) / 2;
-      const d = Math.max(Math.abs(gx - c), Math.abs(gz - c));
-      if (gx === N - 1 && gz === N - 1) return 'beach';
-      if ((gx === 2 && gz === 2) || (gx === N - 3 && gz === 2) || (gx === 2 && gz === N - 3)) return 'park';
-      if (d <= 1) return 'downtown';
-      if (d <= 3) return 'commercial';
-      if (gx === 0 || gz === 0 || gx === N - 1 || gz === N - 1) return 'industrial';
-      return 'residential';
-    };
-
-    setProgress(35, 'Building districts…');
-    await yieldFrame();
-
-    const blockCenters = [];
-
-    for (let gx = 0; gx < N; gx++) {
-      for (let gz = 0; gz < N; gz++) {
-        const cx = ORIGIN + gx * (BLOCK + ROAD) + ROAD + BLOCK / 2;
-        const cz = ORIGIN + gz * (BLOCK + ROAD) + ROAD + BLOCK / 2;
-        const type = getBlockType(gx, gz);
-        blockCenters.push({ gx, gz, cx, cz, type });
-
-        const sw = sidewalkSrc.createInstance('sw');
-        sw.position.set(cx, 0.15, cz);
-        sw.scaling.set(BLOCK + 2, 1, BLOCK + 2);
-
-        if (type === 'downtown') {
-          const count = 3 + Math.floor(Math.random() * 2);
-          for (let i = 0; i < count; i++) {
-            const w = 9 + Math.random() * 5;
-            const d = 9 + Math.random() * 5;
-            const h = 35 + Math.random() * 60;
-            const px = cx + (Math.random() - 0.5) * (BLOCK - w - 6);
-            const pz = cz + (Math.random() - 0.5) * (BLOCK - d - 6);
-            addBuilding(px, pz, w, d, h, Math.floor(Math.random() * buildingMats.length));
-          }
-        } else if (type === 'commercial') {
-          const count = 2 + Math.floor(Math.random() * 2);
-          for (let i = 0; i < count; i++) {
-            const w = 10 + Math.random() * 4;
-            const d = 10 + Math.random() * 4;
-            const h = 10 + Math.random() * 12;
-            const px = cx + (Math.random() - 0.5) * (BLOCK - w - 6);
-            const pz = cz + (Math.random() - 0.5) * (BLOCK - d - 6);
-            addBuilding(px, pz, w, d, h, Math.floor(Math.random() * buildingMats.length));
-          }
-        } else if (type === 'residential') {
-          const count = 3 + Math.floor(Math.random() * 2);
-          for (let i = 0; i < count; i++) {
-            const w = 6 + Math.random() * 3;
-            const d = 6 + Math.random() * 3;
-            const h = 6 + Math.random() * 8;
-            const px = cx + (Math.random() - 0.5) * (BLOCK - w - 6);
-            const pz = cz + (Math.random() - 0.5) * (BLOCK - d - 6);
-            addBuilding(px, pz, w, d, h, Math.floor(Math.random() * buildingMats.length));
-            if (Math.random() > 0.5) addTree(px + w, pz + d * 0.5, 0.7 + Math.random() * 0.4);
-          }
-        } else if (type === 'industrial') {
-          const count = 1 + Math.floor(Math.random() * 2);
-          for (let i = 0; i < count; i++) {
-            const w = 14 + Math.random() * 4;
-            const d = 12 + Math.random() * 4;
-            const h = 8 + Math.random() * 10;
-            const px = cx + (Math.random() - 0.5) * (BLOCK - w - 4);
-            const pz = cz + (Math.random() - 0.5) * (BLOCK - d - 4);
-            addBuilding(px, pz, w, d, h, Math.floor(Math.random() * buildingMats.length));
-          }
-        } else if (type === 'park') {
-          for (let i = 0; i < 8; i++) {
-            const tx = cx + (Math.random() - 0.5) * (BLOCK - 6);
-            const tz = cz + (Math.random() - 0.5) * (BLOCK - 6);
-            addTree(tx, tz, 0.8 + Math.random() * 0.6);
-          }
-        } else if (type === 'beach') {
-          const sandMat = new BABYLON.StandardMaterial('sandMat', scene);
-          sandMat.diffuseColor = new BABYLON.Color3(0.9, 0.82, 0.6);
-          const sand = BABYLON.MeshBuilder.CreateGround('sand', { width: BLOCK + 4, height: BLOCK + 4 }, scene);
-          sand.position.set(cx, 0.25, cz);
-          sand.material = sandMat;
-          sand.receiveShadows = true;
-
-          const waterMat = new BABYLON.StandardMaterial('waterMat', scene);
-          waterMat.diffuseColor = new BABYLON.Color3(0.15, 0.4, 0.6);
-          waterMat.specularColor = new BABYLON.Color3(0.5, 0.7, 0.9);
-          waterMat.alpha = 0.85;
-          const water = BABYLON.MeshBuilder.CreateGround('water', { width: 240, height: 240 }, scene);
-          water.position.set(cx + 130, 0.1, cz + 130);
-          water.material = waterMat;
-        }
-      }
-    }
-
-    // Lamps at selected intersections
-    for (let i = 0; i <= N; i++) {
-      for (let j = 0; j <= N; j++) {
-        if (i === j && i % 2 === 0) {
-          const lx = ORIGIN + i * (BLOCK + ROAD) + ROAD / 2 + 4;
-          const lz = ORIGIN + j * (BLOCK + ROAD) + ROAD / 2 + 4;
-          addLamp(lx, lz);
-        }
-      }
-    }
-
-    // Parked cars
-    for (const b of blockCenters) {
-      if (b.type === 'commercial' || b.type === 'industrial') {
-        for (let i = 0; i < 2; i++) {
-          const px = b.cx + (Math.random() - 0.5) * (BLOCK - 8);
-          const pz = b.cz + (Math.random() - 0.5) * (BLOCK - 8);
-          addParkedCar(px, pz, Math.random() * Math.PI * 2);
-        }
-      }
-    }
-
-    setProgress(70, 'Spawning character…');
-    await yieldFrame();
-
-    // ============================================================
-    // CHARACTER
-    // ============================================================
-    const playerRoot = new BABYLON.TransformNode('playerRoot', scene);
-    playerRoot.position.set(0, 0, 30);
-
-    const skinMat = new BABYLON.StandardMaterial('skinMat', scene);
-    skinMat.diffuseColor = new BABYLON.Color3(0.85, 0.68, 0.52);
-    const shirtMat = new BABYLON.StandardMaterial('shirtMat', scene);
-    shirtMat.diffuseColor = new BABYLON.Color3(0.2, 0.55, 0.85);
-    const pantsMat = new BABYLON.StandardMaterial('pantsMat', scene);
-    pantsMat.diffuseColor = new BABYLON.Color3(0.18, 0.2, 0.28);
-    const hairMat = new BABYLON.StandardMaterial('hairMat', scene);
-    hairMat.diffuseColor = new BABYLON.Color3(0.15, 0.1, 0.08);
-
-    const torso = BABYLON.MeshBuilder.CreateBox('torso', { width: 0.7, height: 0.9, depth: 0.4 }, scene);
-    torso.material = shirtMat;
-    torso.parent = playerRoot;
-    torso.position.y = 1.25;
-
-    // Front indicator so facing direction is visible
-    const chest = BABYLON.MeshBuilder.CreateBox('chest', { width: 0.35, height: 0.3, depth: 0.05 }, scene);
-    const chestMat = new BABYLON.StandardMaterial('chestMat', scene);
-    chestMat.emissiveColor = new BABYLON.Color3(0.9, 0.9, 1.0);
-    chest.material = chestMat;
-    chest.parent = torso;
-    chest.position.set(0, 0.1, 0.21);
-
-    const head = BABYLON.MeshBuilder.CreateSphere('head', { diameter: 0.45, segments: 8 }, scene);
-    head.material = skinMat;
-    head.parent = playerRoot;
-    head.position.y = 1.95;
-
-    const hair = BABYLON.MeshBuilder.CreateBox('hair', { width: 0.42, height: 0.15, depth: 0.42 }, scene);
-    hair.material = hairMat;
-    hair.parent = playerRoot;
-    hair.position.y = 2.15;
-
-    const makeLimb = (name, w, h, d, mat, pivotY) => {
-      const pivot = new BABYLON.TransformNode(name + 'Pivot', scene);
-      pivot.parent = playerRoot;
-      pivot.position.y = pivotY;
-      const mesh = BABYLON.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
-      mesh.material = mat;
-      mesh.parent = pivot;
-      mesh.position.y = -h / 2;
-      return { pivot, mesh };
-    };
-
-    const leftArm = makeLimb('leftArm', 0.22, 0.85, 0.22, shirtMat, 1.6);
-    leftArm.pivot.position.x = -0.48;
-    const rightArm = makeLimb('rightArm', 0.22, 0.85, 0.22, shirtMat, 1.6);
-    rightArm.pivot.position.x = 0.48;
-    const leftLeg = makeLimb('leftLeg', 0.26, 0.85, 0.26, pantsMat, 0.85);
-    leftLeg.pivot.position.x = -0.18;
-    const rightLeg = makeLimb('rightLeg', 0.26, 0.85, 0.26, pantsMat, 0.85);
-    rightLeg.pivot.position.x = 0.18;
-
-    [torso, head, hair, chest, leftArm.mesh, rightArm.mesh, leftLeg.mesh, rightLeg.mesh]
-      .forEach((m) => shadowGen.addShadowCaster(m, false));
-
-    // ============================================================
-    // CAMERA
-    // ============================================================
-    const camera = new BABYLON.ArcRotateCamera(
-      'cam',
-      -Math.PI / 2,
-      Math.PI / 3,
-      10,
-      new BABYLON.Vector3(0, 1.5, 0),
-      scene
-    );
-    camera.attachControl(canvas, true);
-    camera.lowerRadiusLimit = 4;
-    camera.upperRadiusLimit = 16;
-    camera.upperBetaLimit = Math.PI / 2.2;
-    camera.lowerBetaLimit = 0.2;
-    camera.wheelPrecision = 40;
-    camera.panningSensibility = 0;
-    camera.inertia = 0.7;
-    camera.angularSensibilityX = isMobile ? 1500 : 1200;
-    camera.angularSensibilityY = isMobile ? 1500 : 1200;
-    // Remove keyboard camera movement so WASD stays with the character
-    camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
-
-    const camTarget = new BABYLON.Vector3();
-
-    // ============================================================
-    // INPUT
-    // ============================================================
-    const keys = Object.create(null);
-    window.addEventListener('keydown', (e) => {
-      keys[e.code] = true;
-      if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault();
+    joyEl.addEventListener('touchend', e => {
+      if (Array.from(e.changedTouches).some(t=>t.identifier===joyId)) { joystick.active=false; joystick.x=0; joystick.y=0; joyKnob.style.transform='translate(0,0)'; joyId=null; }
     });
-    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  }
 
-    // Joystick
-    const joystickState = { x: 0, y: 0, active: false };
-    const joystickEl = $('joystick');
-    const knobEl = $('joystickKnob');
-    const JOY_MAX = 55;
-    let joyTouchId = null;
+  function spawnRemotePlayer(id, username, x, y, z) {
+    if (id === localSessionId) return;
+    const root = new BABYLON.TransformNode('r_'+id, scene); root.position.set(x,y,z);
+    const t = BABYLON.MeshBuilder.CreateBox('rt',{width:0.7,height:0.9,depth:0.4},scene); t.material=shirtMat; t.parent=root; t.position.y=1.25;
+    const h = BABYLON.MeshBuilder.CreateSphere('rh',{diameter:0.45},scene); h.material=skinMat; h.parent=root; h.position.y=1.95;
+    const dt = new BABYLON.DynamicTexture('dtr'+id,{width:256,height:64},scene,true);
+    dt.drawText(username,null,48,"bold 24px Arial","white","rgba(0,0,0,0.5)");
+    const p = BABYLON.MeshBuilder.CreatePlane('rp'+id,{width:2,height:0.5},scene);
+    const pm = new BABYLON.StandardMaterial('pm'+id,scene); pm.diffuseTexture=dt; pm.emissiveColor=new BABYLON.Color3(1,1,1); pm.disableLighting=true;
+    p.material=pm; p.parent=root; p.position.y=2.4; p.billboardMode=BABYLON.Mesh.BILLBOARDMODE_ALL;
+    remotePlayers[id] = { root, targetPos: new BABYLON.Vector3(x,y,z), targetRot: 0 };
+  }
 
-    const applyJoystick = (clientX, clientY) => {
-      const rect = joystickEl.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      let dx = clientX - cx;
-      let dy = clientY - cy;
-      const len = Math.hypot(dx, dy);
-      if (len > JOY_MAX) { dx = dx / len * JOY_MAX; dy = dy / len * JOY_MAX; }
-      knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
-      joystickState.x = dx / JOY_MAX;
-      joystickState.y = dy / JOY_MAX;
-    };
-    const resetJoystick = () => {
-      joystickState.active = false;
-      joystickState.x = 0;
-      joystickState.y = 0;
-      joyTouchId = null;
-      knobEl.style.transform = 'translate(0,0)';
-    };
-
-    joystickEl.addEventListener('touchstart', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      joystickState.active = true;
-      joyTouchId = e.changedTouches[0].identifier;
-      applyJoystick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
-    }, { passive: false });
-    joystickEl.addEventListener('touchmove', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      if (!joystickState.active) return;
-      for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) applyJoystick(t.clientX, t.clientY);
-      }
-    }, { passive: false });
-    joystickEl.addEventListener('touchend', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      for (const t of e.changedTouches) if (t.identifier === joyTouchId) resetJoystick();
-    }, { passive: false });
-    joystickEl.addEventListener('touchcancel', (e) => {
-      e.preventDefault(); e.stopPropagation(); resetJoystick();
-    }, { passive: false });
-
-    // Mouse fallback for joystick (desktop testing)
-    joystickEl.addEventListener('mousedown', (e) => {
-      e.stopPropagation();
-      joystickState.active = true;
-      joyTouchId = 'mouse';
-      applyJoystick(e.clientX, e.clientY);
+  function updatePlayerList(playersMap, hostId) {
+    const rows = $('player-rows'); rows.innerHTML = ''; let c = 0;
+    playersMap.forEach((p, id) => {
+      c++;
+      rows.innerHTML += `<div class="p-row">${p.username} ${id===hostId?'<span class="p-host">HOST</span>':''}</div>`;
     });
-    window.addEventListener('mousemove', (e) => {
-      if (joystickState.active && joyTouchId === 'mouse') applyJoystick(e.clientX, e.clientY);
-    });
-    window.addEventListener('mouseup', () => {
-      if (joyTouchId === 'mouse') resetJoystick();
-    });
+    $('player-count').textContent = c;
+  }
 
-    // Action buttons
-    let jumpPressed = false;
-    let runPressed = false;
-    const bindHold = (el, onDown, onUp) => {
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add('active'); onDown(); }, { passive: false });
-      el.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.remove('active'); onUp(); }, { passive: false });
-      el.addEventListener('touchcancel', (e) => { e.preventDefault(); e.stopPropagation(); el.classList.remove('active'); onUp(); }, { passive: false });
-      el.addEventListener('mousedown', (e) => { e.stopPropagation(); el.classList.add('active'); onDown(); });
-      el.addEventListener('mouseup', (e) => { e.stopPropagation(); el.classList.remove('active'); onUp(); });
-      el.addEventListener('mouseleave', () => { if (el.classList.contains('active')) { el.classList.remove('active'); onUp(); } });
-    };
-    bindHold($('jumpBtn'), () => { jumpPressed = true; }, () => { jumpPressed = false; });
-    bindHold($('runBtn'), () => { runPressed = true; }, () => { runPressed = false; });
+  async function connectMultiplayer(method, options = {}) {
+    const uname = $('username-input').value.trim();
+    if (uname.length < 2) return alert("Username must be 2+ chars");
+    $('lobby-status').textContent = "Connecting...";
 
-    // ============================================================
-    // PLAYER MOVEMENT
-    // ============================================================
-    const player = {
-      velocityY: 0,
-      grounded: true,
-      facing: 0,
-      animTime: 0,
-      moveSpeed: 4.5,
-      runMultiplier: 1.9,
-      jumpPower: 8.5,
-      gravity: -22
-    };
-
-    // Precompute building AABBs for collision
-    const buildingAABBs = buildings.map((b) => {
-      const bb = b.getBoundingInfo().boundingBox;
-      return { min: bb.minimumWorld.clone(), max: bb.maximumWorld.clone() };
-    });
-
-    const collidesWithBuilding = (pos, radius) => {
-      for (let i = 0; i < buildingAABBs.length; i++) {
-        const a = buildingAABBs[i];
-        if (pos.y + radius < a.min.y || pos.y - radius > a.max.y) continue;
-        if (pos.x > a.min.x - radius && pos.x < a.max.x + radius &&
-            pos.z > a.min.z - radius && pos.z < a.max.z + radius) return true;
-      }
-      return false;
-    };
-
-    const tmpPos = new BABYLON.Vector3();
-
-    const updatePlayer = (dt) => {
-      let ix = 0, iz = 0;
-      if (keys['KeyW']) iz += 1;
-      if (keys['KeyS']) iz -= 1;
-      if (keys['KeyA']) ix -= 1;
-      if (keys['KeyD']) ix += 1;
-
-      if (joystickState.active) {
-        ix = joystickState.x;
-        iz = -joystickState.y;
-      }
-
-      const moving = Math.hypot(ix, iz) > 0.08;
-
-      const camForward = camera.getForwardRay().direction;
-      camForward.y = 0;
-      camForward.normalize();
-      const right = BABYLON.Vector3.Cross(BABYLON.Axis.Y, camForward).normalize();
-
-      if (moving) {
-        const moveDir = camForward.scale(iz).add(right.scale(ix));
-        if (moveDir.lengthSquared() > 1e-4) moveDir.normalize();
-
-        const running = keys['ShiftLeft'] || keys['ShiftRight'] || runPressed;
-        const speed = player.moveSpeed * (running ? player.runMultiplier : 1);
-
-        const nx = playerRoot.position.x + moveDir.x * speed * dt;
-        const nz = playerRoot.position.z + moveDir.z * speed * dt;
-        const baseY = playerRoot.position.y + 0.95;
-
-        tmpPos.set(nx, baseY, nz);
-        if (!collidesWithBuilding(tmpPos, 0.4)) {
-          playerRoot.position.x = nx;
-          playerRoot.position.z = nz;
-        } else {
-          tmpPos.set(nx, baseY, playerRoot.position.z);
-          if (!collidesWithBuilding(tmpPos, 0.4)) playerRoot.position.x = nx;
-          tmpPos.set(playerRoot.position.x, baseY, nz);
-          if (!collidesWithBuilding(tmpPos, 0.4)) playerRoot.position.z = nz;
-        }
-
-        const targetYaw = Math.atan2(moveDir.x, moveDir.z);
-        let dy = targetYaw - player.facing;
-        while (dy > Math.PI) dy -= Math.PI * 2;
-        while (dy < -Math.PI) dy += Math.PI * 2;
-        player.facing += dy * Math.min(1, dt * 12);
-        playerRoot.rotation.y = player.facing;
-
-        if (player.grounded) {
-          player.animTime += dt * (running ? 12 : 7);
-          const swing = Math.sin(player.animTime) * (running ? 0.9 : 0.6);
-          leftArm.pivot.rotation.x = swing;
-          rightArm.pivot.rotation.x = -swing;
-          leftLeg.pivot.rotation.x = -swing;
-          rightLeg.pivot.rotation.x = swing;
-        }
+    try {
+      client = new Colyseus.Client(MULTIPLAYER_URL);
+      let newRoom;
+      if (method === 'create') {
+        newRoom = await client.create('city', { username: uname, isPrivate: true });
+        alert("Private Room Created! Code: " + newRoom.roomId);
+      } else if (method === 'code') {
+        newRoom = await client.joinById(options.code, { username: uname });
       } else {
-        player.animTime += dt * 2;
-        const bob = Math.sin(player.animTime) * 0.02;
-        torso.position.y = 1.25 + bob;
-        head.position.y = 1.95 + bob;
-        hair.position.y = 2.15 + bob;
-        leftArm.pivot.rotation.x *= 0.85;
-        rightArm.pivot.rotation.x *= 0.85;
-        leftLeg.pivot.rotation.x *= 0.85;
-        rightLeg.pivot.rotation.x *= 0.85;
+        newRoom = await client.joinOrCreate('city', { username: uname, isPrivate: false });
       }
 
-      // Jump
-      if ((keys['Space'] || jumpPressed) && player.grounded) {
-        player.velocityY = player.jumpPower;
-        player.grounded = false;
-      }
+      room = newRoom; localSessionId = room.sessionId;
+      $('my-id').textContent = localSessionId.substring(0,5);
+      
+      $('menu-screen').classList.add('hidden');
+      $('hud').classList.add('active');
+      isGameStarted = true;
 
-      player.velocityY += player.gravity * dt;
-      playerRoot.position.y += player.velocityY * dt;
-      if (playerRoot.position.y <= 0) {
-        playerRoot.position.y = 0;
-        player.velocityY = 0;
-        player.grounded = true;
-      }
-
-      // Air pose
-      if (!player.grounded) {
-        leftArm.pivot.rotation.x = -1.1;
-        rightArm.pivot.rotation.x = -1.1;
-        leftLeg.pivot.rotation.x = 0.3;
-        rightLeg.pivot.rotation.x = -0.3;
-      }
-
-      // Camera follow
-      camTarget.set(playerRoot.position.x, playerRoot.position.y + 1.4, playerRoot.position.z);
-      camera.setTarget(camTarget);
-    };
-
-    // ============================================================
-    // DAY / NIGHT CYCLE
-    // ============================================================
-    let timeOfDay = 0.35;
-    let timeMode = 'auto';
-
-    const updateDayNight = (dt) => {
-      if (timeMode === 'auto') timeOfDay = (timeOfDay + dt / 180) % 1;
-
-      const angle = timeOfDay * Math.PI * 2 - Math.PI / 2;
-      const sy = Math.sin(angle);
-      const sx = Math.cos(angle);
-      sun.direction = new BABYLON.Vector3(-sx * 0.6, -sy, -0.3);
-
-      const day = Math.max(0, sy);
-      sun.intensity = 0.15 + day * 0.95;
-      sun.diffuse = new BABYLON.Color3(1.0, 0.7 + day * 0.3, 0.5 + day * 0.4);
-
-      hemi.intensity = 0.2 + day * 0.5;
-      hemi.diffuse = new BABYLON.Color3(0.3 + day * 0.6, 0.35 + day * 0.6, 0.5 + day * 0.5);
-
-      scene.clearColor = new BABYLON.Color4(0.05 + day * 0.5, 0.08 + day * 0.6, 0.15 + day * 0.75, 1);
-      scene.fogColor = new BABYLON.Color3(0.08 + day * 0.55, 0.10 + day * 0.62, 0.18 + day * 0.7);
-
-      const glow = 0.3 + (1 - day) * 0.9;
-      bulbMat.emissiveColor = new BABYLON.Color3(1.0 * glow, 0.9 * glow, 0.6 * glow);
-    };
-
-    // ============================================================
-    // QUALITY / SETTINGS
-    // ============================================================
-    const applyQuality = (q) => {
-      if (q === 'low') {
-        engine.setHardwareScalingLevel(2.0);
-        shadowGen.useBlurExponentialShadowMap = false;
-        scene.fogDensity = 0.005;
-      } else if (q === 'medium') {
-        engine.setHardwareScalingLevel(isMobile ? 1.4 : 1);
-        shadowGen.useBlurExponentialShadowMap = true;
-        scene.fogDensity = 0.0035;
-      } else if (q === 'high') {
-        engine.setHardwareScalingLevel(1);
-        shadowGen.useBlurExponentialShadowMap = true;
-        scene.fogDensity = 0.0025;
-      }
-    };
-    $('qualitySelect').addEventListener('change', (e) => applyQuality(e.target.value));
-    $('timeSelect').addEventListener('change', (e) => {
-      timeMode = e.target.value;
-      if (timeMode === 'morning') timeOfDay = 0.25;
-      else if (timeMode === 'noon') timeOfDay = 0.5;
-      else if (timeMode === 'sunset') timeOfDay = 0.75;
-      else if (timeMode === 'night') timeOfDay = 0.0;
-    });
-    $('settingsBtn').addEventListener('click', () => $('settingsPanel').classList.toggle('open'));
-
-    // ============================================================
-    // HUD + RENDER LOOP
-    // ============================================================
-    const fpsVal = $('fpsVal');
-    const posVal = $('posVal');
-    const zoneVal = $('zoneVal');
-
-    const getZoneName = (x, z) => {
-      const gx = Math.round((x - ORIGIN - ROAD - BLOCK / 2) / (BLOCK + ROAD));
-      const gz = Math.round((z - ORIGIN - ROAD - BLOCK / 2) / (BLOCK + ROAD));
-      if (gx < 0 || gx >= N || gz < 0 || gz >= N) return 'OUTSKIRTS';
-      return getBlockType(gx, gz).toUpperCase();
-    };
-
-    let lastT = performance.now();
-    let fpsAccum = 0, fpsFrames = 0, fpsValue = 0, hudTimer = 0;
-
-    scene.onBeforeRenderObservable.add(() => {
-      const now = performance.now();
-      let dt = (now - lastT) / 1000;
-      if (dt > 0.1) dt = 0.1;
-      lastT = now;
-
-      updatePlayer(dt);
-      updateDayNight(dt);
-
-      fpsAccum += dt; fpsFrames++;
-      if (fpsAccum >= 0.5) {
-        fpsValue = Math.round(fpsFrames / fpsAccum);
-        fpsAccum = 0; fpsFrames = 0;
-      }
-      hudTimer += dt;
-      if (hudTimer > 0.2) {
-        hudTimer = 0;
-        fpsVal.textContent = fpsValue;
-        posVal.textContent = `${playerRoot.position.x.toFixed(0)}, ${playerRoot.position.z.toFixed(0)}`;
-        zoneVal.textContent = getZoneName(playerRoot.position.x, playerRoot.position.z);
-      }
-    });
-
-    engine.runRenderLoop(() => scene.render());
-    window.addEventListener('resize', () => engine.resize());
-
-    // Expose debugging handles
-    window.CITYVERSE.player = playerRoot;
-    window.CITYVERSE.camera = camera;
-
-    setProgress(100, 'Ready');
-    await yieldFrame();
-
-    $('loading').classList.add('hidden');
-    $('titleScreen').classList.remove('hidden');
-
-    $('enterBtn').addEventListener('click', () => {
-      $('titleScreen').classList.add('hidden');
-    });
-
-    // PWA
-    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('SW reg failed', err));
+      room.state.players.onAdd = (p, id) => { spawnRemotePlayer(id, p.username, p.x, p.y, p.z); updatePlayerList(room.state.players, room.state.hostId); };
+      room.state.players.onRemove = (p, id) => { if(remotePlayers[id]) { remotePlayers[id].root.dispose(false,true); delete remotePlayers[id]; } updatePlayerList(room.state.players, room.state.hostId); };
+      
+      room.onStateChange((state) => {
+        state.players.forEach((p, id) => {
+          if (id !== localSessionId && remotePlayers[id]) {
+            remotePlayers[id].targetPos.set(p.x, p.y, p.z);
+            remotePlayers[id].targetRot = p.ry;
+          }
+        });
+        updatePlayerList(state.players, state.hostId);
       });
+
+      room.state.messages.onAdd = (msg) => {
+        const box = $('chat-messages'); const div = document.createElement('div');
+        const isSys = msg.username === 'SYSTEM';
+        div.className = isSys ? 'msg-sys' : '';
+        div.innerHTML = isSys ? msg.text : `<span class="msg-name">${msg.username}:</span> ${msg.text.replace(/</g, "&lt;")}`;
+        box.appendChild(div); box.scrollTop = box.scrollHeight;
+      };
+
+      room.onLeave((code) => {
+        if (code !== 1000) alert("Disconnected from server. Code: " + code);
+        window.location.reload();
+      });
+
+    } catch (e) {
+      console.error(e);
+      $('lobby-status').textContent = "Error: " + e.message;
     }
-  })().catch((err) => {
-    console.error(err);
-    loadStatus.textContent = 'Boot failed: ' + err.message;
-    loadStatus.style.color = '#f72585';
+  }
+
+  // UI Listeners
+  $('btn-enter-lobby').onclick = () => { if($('username-input').value.trim().length<2) return alert("Username too short"); $('login-step').classList.add('hidden'); $('lobby-step').classList.remove('hidden'); };
+  $('btn-join-public').onclick = () => connectMultiplayer('public');
+  $('btn-create-room').onclick = () => connectMultiplayer('create');
+  $('btn-join-code').onclick = () => { const c = $('room-code-input').value.trim(); if(c) connectMultiplayer('code', {code:c}); };
+  $('btn-players').onclick = () => $('player-list').classList.toggle('active');
+  $('btn-leave').onclick = () => { if(confirm("Leave room?")) window.location.reload(); };
+  $('chat-send').onclick = () => { const t = $('chat-input').value.trim(); if(t && room) { room.send('chat', {text:t}); $('chat-input').value=''; } };
+  $('chat-input').onkeypress = (e) => { if(e.key==='Enter') $('chat-send').click(); };
+
+  // Render Loop
+  scene.onBeforeRenderObservable.add(() => {
+    if (!isGameStarted) return;
+    const dt = engine.getDeltaTime()/1000;
+
+    let ix = (keys['KeyD']?1:0)-(keys['KeyA']?1:0);
+    let iz = (keys['KeyW']?1:0)-(keys['KeyS']?1:0);
+    if (joystick.active) { ix=joystick.x; iz=-joystick.y; }
+    const moving = Math.hypot(ix,iz) > 0.1;
+
+    if (moving) {
+      const camDir = camera.getForwardRay().direction; camDir.y=0; camDir.normalize();
+      const right = BABYLON.Vector3.Cross(BABYLON.Axis.Y, camDir).normalize();
+      const moveDir = camDir.scale(iz).add(right.scale(ix)).normalize();
+      playerRoot.position.addInPlace(moveDir.scale(6*dt));
+      playerRoot.rotation.y = BABYLON.Scalar.LerpAngle(playerRoot.rotation.y, Math.atan2(moveDir.x, moveDir.z), 0.2);
+    }
+
+    camera.target.copyFrom(playerRoot.position).addInPlace(new BABYLON.Vector3(0,1,0));
+
+    // Interpolate remote players
+    for (const id in remotePlayers) {
+      const rp = remotePlayers[id];
+      if (rp.root.position.subtract(rp.targetPos).length() > 0.05) {
+        rp.root.position = BABYLON.Vector3.Lerp(rp.root.position, rp.targetPos, 0.15);
+        rp.root.rotation.y = BABYLON.Scalar.LerpAngle(rp.root.rotation.y, rp.targetRot, 0.15);
+      }
+    }
+
+    // Send position to server (10Hz)
+    if (room && Date.now() - lastSyncTime > 100) {
+      room.send('move', { x: playerRoot.position.x, y: playerRoot.position.y, z: playerRoot.position.z, ry: playerRoot.rotation.y, anim: moving ? 'walk' : 'idle' });
+      lastSyncTime = Date.now();
+    }
+
+    $('fps').textContent = engine.getFps().toFixed(0);
+    $('pos').textContent = `${playerRoot.position.x.toFixed(0)}, ${playerRoot.position.z.toFixed(0)}`;
   });
-  </script>
+
+  engine.runRenderLoop(() => scene.render());
+  window.addEventListener('resize', () => engine.resize());
+})();
+</script>
 </body>
 </html>

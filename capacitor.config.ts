@@ -11,6 +11,12 @@ const config: CapacitorConfig = {
   },
   server: {
     androidScheme: 'https'
+  },
+  plugins: {
+    ScreenOrientation: {
+      // Kapag naka-install na ang @capacitor/screen-orientation
+      // gagamitin ito para i-lock sa landscape.
+    }
   }
 };
 
