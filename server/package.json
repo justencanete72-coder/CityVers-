@@ -2,14 +2,9 @@
   "name": "cityverse-server",
   "version": "0.2.0",
   "private": true,
-  "description": "CITYVERSE multiplayer server",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "node --watch index.js"
-  },
-  "engines": {
-    "node": ">=18"
+    "start": "node index.js"
   },
   "dependencies": {
     "@colyseus/schema": "^2.0.29",
