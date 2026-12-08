@@ -1,5 +1,3 @@
-// CITYVERSE Multiplayer Server — Phase 2
-// Bootstrap ng Colyseus + Express (health check) + CORS
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
@@ -12,9 +10,9 @@ const PORT = parseInt(process.env.PORT, 10) || 2567;
 const app = express();
 app.use(cors({ origin: '*' }));
 
-// Health check para sa Railway/Render uptime monitoring
+// Health Check: Kapag binisita mo ang Railway URL sa browser, dapat ito ang lumabas
 app.get('/', (_req, res) => {
-  res.json({ status: 'ok', service: 'cityverse-multiplayer', rooms: 'city' });
+  res.json({ status: 'ok', service: 'cityverse-multiplayer' });
 });
 
 const server = http.createServer(app);
@@ -23,16 +21,8 @@ const gameServer = new Server({
   transport: new WebSocketTransport({ server })
 });
 
-// Dito nakarehistro ang room type. Client mula web at APK
-// ay kumokonekta sa "city" room type.
 gameServer.define('city', CityRoom);
 
-gameServer.listen(PORT).then(() => {
+gameServer.listen(PORT, '0.0.0.0').then(() => {
   console.log(`✅ CITYVERSE server listening on port ${PORT}`);
-});
-
-// Graceful shutdown
-process.on('SIGTERM', () => {
-  console.log('SIGTERM received, closing...');
-  gameServer.gracefullyShutdown(false).then(() => process.exit(0));
 });
