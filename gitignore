@@ -1,0 +1,10 @@
+node_modules/
+www/
+dist/
+.env
+.env.*.local
+.DS_Store
+android/
+ios/
+.vercel
+*.log

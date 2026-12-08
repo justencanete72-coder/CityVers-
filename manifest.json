@@ -1,0 +1,20 @@
+{
+  "name": "CITYVERSE",
+  "short_name": "CITYVERSE",
+  "description": "3D open-world multiplayer city life",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f1a",
+  "theme_color": "#4cc9f0",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "/public/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
